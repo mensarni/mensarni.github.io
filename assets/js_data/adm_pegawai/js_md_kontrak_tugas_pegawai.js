@@ -121,12 +121,6 @@ $(document)
 .on('input.kontrakPegawai change.kontrakPegawai','[id*="gaji_"]',function(){
     hitungTotalGajiPegawai();
 });
-function normalizeKetSurat(value){
-    const ket=String(value||'').trim().replace(/_/g,' ').toLowerCase();
-    if(ket==='spk')return 'SPK';
-    if(ket==='surat tugas')return 'Surat Tugas';
-    return '';
-}
 function parseDataKontrakPegawai(data){
 	if(typeof data==='object'&&data!==null)return data;
 	try{return JSON.parse(data||'{}');}catch(e){console.error('JSON pegawai tidak valid:',e);return {};}
@@ -296,7 +290,10 @@ function bukaEditPegawai(id,btn){
 	});
 }
 function isiListKontrak(user){
-	const list=user.riwayat_surat||[];
+	const list=(user.riwayat_surat||[]).filter(function(row){
+		const ket=String(row.ket_surat||'').trim().toLowerCase().replace(/_/g,' ');
+		return ket==='spk'||ket==='surat tugas';
+	});
 	let html='';
 	if(list.length){
 		$.each(list,function(i,row){
@@ -304,7 +301,7 @@ function isiListKontrak(user){
 			const nipk=user.nipk||'';
 			const noSurat=row.no_surat||row.no_spk||'';
 			const tglSurat=row.tgl_surat||row.tgl_spk||'';
-			const ketSurat=normalizeKetSurat(row.ket_surat);
+			const ketSurat =row.ketSurat||row.ketSurat||'';
 			const catatan=row.catatan_pelamar||'';
 			let badge='secondary';
 			if(ketSurat==='Surat_Tugas')badge='primary';
