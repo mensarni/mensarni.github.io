@@ -5,6 +5,7 @@ window.dataKontrakPegawai=window.dataKontrakPegawai||[];
 window.modal=null;
 window.pegawaiKontrakId=null;
 window.pegawaiSuratId=null;
+
 window.initKontrakPegawai=function(){
     const modalElement=document.getElementById('modal');
     window.modal=null;
@@ -18,6 +19,7 @@ window.initKontrakPegawai=function(){
     updateTanggalPegawai();
     hitungTotalGajiPegawai();
 };
+
 $(document)
 .off('click.kontrakPegawai','.btn-kontrak-pegawai')
 .on('click.kontrakPegawai','.btn-kontrak-pegawai',function(e){
@@ -35,6 +37,7 @@ $(document)
     $('#modal_size').removeClass('modal-lg').addClass('modal-xl');
     return false;
 });
+
 $(document)
 .off('click.kontrakPegawai','.btn-proses-pegawai-spk')
 .on('click.kontrakPegawai','.btn-proses-pegawai-spk',function(e){
@@ -51,6 +54,7 @@ $(document)
     bukaProsesPegawai(id,userData,btn);
     return false;
 });
+
 $(document)
 .off('click.kontrakPegawai','.btn-adendum-pegawai')
 .on('click.kontrakPegawai','.btn-adendum-pegawai',function(e){
@@ -66,6 +70,7 @@ $(document)
     $('#modal_size').removeClass('modal-xl').addClass('modal-lg');
     return false;
 });
+
 $(document)
 .off('click.kontrakPegawai','.btn-edit-pegawai')
 .on('click.kontrakPegawai','.btn-edit-pegawai',function(e){
@@ -81,6 +86,7 @@ $(document)
     $('#modal_size').removeClass('modal-xl').addClass('modal-lg');
     return false;
 });
+
 $(document)
 .off('click.kontrakPegawai','.btn-cetak-spk-pegawai')
 .on('click.kontrakPegawai','.btn-cetak-spk-pegawai',function(e){
@@ -96,22 +102,31 @@ $(document)
     cetakSPKPegawai(id,btn);
     return false;
 });
+
 $(document)
 .off('click.kontrakPegawai','#btnSimpanLanjutKontrak')
 .on('click.kontrakPegawai','#btnSimpanLanjutKontrak',function(){
     return simpanLanjutKontrak(this);
 });
+
 $(document)
 .off('input.kontrakPegawai change.kontrakPegawai','#data_pegawai_tgl_mulai_kerja,#data_pegawai_tgl_akhir_kerja')
 .on('input.kontrakPegawai change.kontrakPegawai','#data_pegawai_tgl_mulai_kerja,#data_pegawai_tgl_akhir_kerja',function(){
     hitungDurasiKerja();
     updateTanggalPegawai();
 });
+
 $(document)
 .off('input.kontrakPegawai change.kontrakPegawai','[id*="gaji_"]')
 .on('input.kontrakPegawai change.kontrakPegawai','[id*="gaji_"]',function(){
     hitungTotalGajiPegawai();
 });
+function normalizeKetSurat(value){
+    const ket=String(value||'').trim().replace(/_/g,' ').toLowerCase();
+    if(ket==='spk')return 'SPK';
+    if(ket==='surat tugas')return 'Surat Tugas';
+    return '';
+}
 function parseDataKontrakPegawai(data){
 	if(typeof data==='object'&&data!==null)return data;
 	try{return JSON.parse(data||'{}');}catch(e){console.error('JSON pegawai tidak valid:',e);return {};}
@@ -280,12 +295,136 @@ function bukaEditPegawai(id,btn){
 		}
 	});
 }
-function normalizeKetSurat(value){
-    const ket=String(value||'').trim().replace(/_/g,' ').toLowerCase();
-    if(ket==='spk')return 'SPK';
-    if(ket==='surat tugas')return 'Surat Tugas';
-    return '';
+function isiListKontrak(user){
+	const list=user.riwayat_surat||[];
+	let html='';
+	if(list.length){
+		$.each(list,function(i,row){
+			const nama=(user.nama_lengkap||'-').toUpperCase();
+			const nipk=user.nipk||'';
+			const noSurat=row.no_surat||row.no_spk||'';
+			const tglSurat=row.tgl_surat||row.tgl_spk||'';
+			const ketSurat=normalizeKetSurat(row.ket_surat);
+			const catatan=row.catatan_pelamar||'';
+			let badge='secondary';
+			if(ketSurat==='Surat_Tugas')badge='primary';
+			else if(ketSurat==='SPK')badge='success';
+			html+='<tr class="text-center">';
+			html+='<td>'+(i+1)+'</td>';
+			html+='<td>'+(noSurat?escapeHtml(noSurat):'<i class="fa-light fa-dash text-danger fs-3"></i>')+'</td>';
+			html+='<td><div class="text-danger">'+(row.instansi?escapeHtml(row.instansi):'<i class="fa-light fa-dash text-danger fs-3"></i>')+'</div><div class="text-success">'+(row.departemen?escapeHtml(row.departemen):'<i class="fa-light fa-dash text-danger fs-3"></i>')+'</div></td>';
+			html+='<td><div class="text-primary">'+(row.divisi?escapeHtml(row.divisi):'<i class="fa-light fa-dash text-danger fs-3"></i>')+'</div><div class="text-info">'+(row.unit_usaha?escapeHtml(row.unit_usaha):'<i class="fa-light fa-dash text-danger fs-3"></i>')+'</div><div class="text-purple">'+(row.jabatan?escapeHtml(row.jabatan):'<i class="fa-light fa-dash text-danger fs-3"></i>')+'</div></td>';
+			html+='<td>'+(row.mulai?escapeHtml(row.mulai):'<i class="fa-light fa-dash text-danger fs-3"></i>')+'<br>'+(row.akhir?escapeHtml(row.akhir):'<i class="fa-light fa-dash text-danger fs-3"></i>')+'</td>';
+			html+='<td>'+(row.ket_surat?escapeHtml(row.ket_surat):'<i class="fa-light fa-dash text-danger fs-3"></i>')+'</td>';
+			html+='<td class="text-center">';
+			html+='<form method="POST" target="ProsesFrame" action="/Backend_VD/process/adm_pegawai/proses_cetak_spk.php">';
+			html+='<input type="hidden" name="csrf" value="'+escapeHtml(window.csrfToken||'')+'">';
+			html+='<input type="hidden" name="id" value="'+escapeHtml(row.id||row.id_surat||'')+'">';
+			html+='<input type="hidden" name="user_id" value="'+escapeHtml(user.user_id||'')+'">';
+			html+='<input type="hidden" class="lock_ket_surat" name="ket_surat" value="SPK">';
+			html+='<div class="form-floating mb-2"><select name="template_word" class="form-control req-field" required><option value="">Pilih File</option>';
+			if(Array.isArray(window.templateWordPegawai)){
+				const unitUsaha=(user.unit_usaha||'').trim().toLowerCase();
+				const noSuratLower=String(noSurat||'').split('/').slice(-2,-1)[0].toLowerCase().trim();
+				$.each(window.templateWordPegawai,function(x,file){
+					const namaFile=file.nama||file.name||'';
+					const fileName=file.file||file.filename||namaFile;
+					const namaTemplateLower=namaFile.toLowerCase();
+					if(noSuratLower&&namaTemplateLower.indexOf(noSuratLower)===-1)return;
+					if(unitUsaha===''){
+						if(namaTemplateLower.indexOf('(ho)')===-1)return;
+					}else{
+						if(namaTemplateLower.indexOf('(ho)')!==-1)return;
+					}
+					html+='<option value="'+escapeHtml(fileName)+'">'+escapeHtml(namaFile.replace(/\.docx$/i,''))+'</option>';
+				});
+			}
+			html+='</select><label>Template File</label></div>';
+			html+='<button type="submit" name="cetakPDF" class="btn btn-danger bg-soft-danger btn-sm btn-download-pdf"><i class="fa-light fa-file-pdf me-1"></i> Download SPK</button></form></td>';
+			const bolehTampil=window.aksesAdminKontrak===true||!row.tgl_akhir_kerja||new Date(String(row.tgl_akhir_kerja).substring(0,10)+'T00:00:00')>=new Date(new Date().setHours(0,0,0,0));
+			const tdkbolehTampil=window.aksesAdminKontrak===true;
+			html+='<td class="lock_td_btn">';
+			if(bolehTampil){
+				const ket=String(row.ket_surat||'').toLowerCase();
+				const namaSurat=ket.includes('spk')?'SPK':ket.includes('surat_tugas')?'ST':escapeHtml(row.ket_surat||'');
+				if(tdkbolehTampil){
+					html+='<button type="button" class="btn btn-info bg-soft-info btn-sm btn-edit-pegawai mb-1" style="min-width:150px" name="surat_tampil" value="edit" data-id="'+escapeHtml(row.id||'')+'"><i class="fa-light fa-file-pen me-1"></i> Edit '+namaSurat+'</button>';
+					$('#data_pegawai_catatan').val('Edit '+namaSurat);
+				}else{
+					html+='<button class="btn btn-secondary btn-sm bg-soft-secondary" style="min-width:150px"><i class="fa-light fa-lock text-danger"></i> Edit Only Admin</button>';
+				}
+				if(ket.includes('spk')){
+					html+='<button type="button" class="btn btn-primary bg-soft-purple btn-sm btn-adendum-pegawai mt-1" style="min-width:150px" data-id="'+escapeHtml(row.id||'')+'"><i class="fa-light fa-file-pen me-1"></i> Adendum '+namaSurat+'</button>';
+				}
+			}else{
+				html+='<button class="btn btn-secondary btn-sm bg-soft-secondary"><i class="fa-light fa-lock text-danger"></i> Edit Only Admin</button>';
+			}
+			html+='</td></tr>';
+		});
+	}else{
+		html+='<tr><td colspan="8" class="text-center text-muted">Belum ada data surat/kontrak pegawai.</td></tr>';
+	}
+	$('#list_kontrak_pegawai').html(html);
+	$('#list_kontrak_pegawai').off('click','.btn-download-pdf').on('click','.btn-download-pdf',function(e){
+		const btn=this;
+		const form=btn.closest('form');
+		if(!form){
+			e.preventDefault();
+			window.parent.postMessage({type:'flash_message',message:'<b>Gagal !</b><br>Formulir tidak ditemukan.',status:'danger'},'*');
+			return false;
+		}
+		if(!form.checkValidity()){
+			e.preventDefault();
+			window.parent.postMessage({type:'flash_message',message:'<b>Gagal !</b><br>Silakan lengkapi data terlebih dahulu.',status:'danger'},'*');
+			return false;
+		}
+		disableSubmit(btn);
+		setTimeout(function(){
+			window.parent.postMessage({type:'flash_message',message:'<b>Berhasil !</b><br>SPK berhasil di cetak silahkan tunggu!',status:'succes'},'*');
+			if(window.parent&&typeof window.parent.callbackPage==='function')window.parent.callbackPage();
+		},2500);
+		return true;
+	});
+	$('#list_kontrak_pegawai [data-bs-toggle="popover"]').each(function(){
+		bootstrap.Popover.getOrCreateInstance(this);
+	});
+	$('#modal .lock_td_btn').each(function(index){
+		if(index>=2){
+			$(this).css({'pointer-events':'none','opacity':'0.5'});
+			$(this).find('.lock_ket_surat').text('');
+		}
+	});
 }
+function Btn_Proses(user){
+	$('#modalTitle').text('Proses Kontrak Pegawai');
+	$('#modalNamaPegawai').text(user.nama_lengkap||'-');
+	$('#modalNIPKPegawai').text(user.nipk||'-');
+	$('#FormLanjutKontrak').removeClass('d-none');
+	$('#boxListKontrakPegawai').addClass('d-none');
+	$('#btnLanjutKontrak').removeClass('d-none');
+	$('#form_action').val('lanjut_kontrak');
+	$('#btnSimpanLanjutKontrak').removeClass().addClass('btn btn-primary btn-sm bg-soft-primary').html('<i class="fa-light fa-floppy-disk me-1"></i> Proses Kontrak');
+}
+function Btn_List(user){
+	$('#modalTitle').text('Riwayat Kontrak dan Tugas Pegawai');
+	$('#modalNamaPegawai').text(user.nama_lengkap||'-');
+	$('#modalNIPKPegawai').text(user.nipk||'-');
+	$('#boxListKontrakPegawai').removeClass('d-none');
+	$('#FormLanjutKontrak').addClass('d-none');
+	$('#btnKembali,#btnSimpanLanjutKontrak').addClass('d-none');
+	$('#btnTutup').removeClass('d-none');
+}
+function Btn_Adendum(user){
+	$('#modalTitle').text('Proses Adendum Kontrak Pegawai');
+	$('#dt_pelatihan').addClass('d-none');
+	$('#modalNamaPegawai').text(user.nama_lengkap||'-');
+	$('#modalNIPKPegawai').text(user.nipk||'-');
+	$('#FormLanjutKontrak').removeClass('d-none');
+	$('#boxListKontrakPegawai').addClass('d-none');
+	$('#list_adendum').removeClass('d-none');
+	$('#jenis_adendum').prop('required',true).prop('disabled',false);
+	$('#btnSimpanLanjutKontrak').removeClass().addClass('btn btn-primary btn-sm bg-soft-purple').html('<i class="fa-light fa-floppy-disk me-1"></i> Proses Adendum');
+	$('#form_action').val('adendum');
 	$('#data_pegawai_catatan').val(user.gg_catatan_pegawai||'');
 	$('#btnKembali').removeClass('d-none');
 	$('#btnSimpanLanjutKontrak').removeClass('d-none');
@@ -297,12 +436,12 @@ function normalizeKetSurat(value){
 		$('#btnSimpanLanjutKontrak').prop('disabled',false).addClass('btn btn-primary btn-sm bg-soft-purple').html('<i class="fa-light fa-floppy-disk me-1"></i> Proses Adendum').removeAttr('title');
 	}
 	const data=window.dataSuratTerpilih||{};
-	const ketSurat=normalizeKetSurat(data.ket_surat);
+	const ketSurat=String(data.ket_surat||'').trim().toLowerCase();
 	$('#data_pegawai_catatan_surat').val('Draft Adendum '+(data.ket_surat||'').replace(/_/g,' '));
 	const ketAdendum=($('#data_pegawai_catatan_surat').val()||'').toLowerCase().trim();
 	const tampilAdendum=ketAdendum.includes('adendum');
-	const tampilSPK=ketSurat==='SPK'||tampilAdendum;
-	const tampilST=ketSurat==='Surat Tugas'||tampilAdendum;
+	const tampilSPK=ketSurat.includes('spk')||tampilAdendum;
+	const tampilST=ketSurat==='surat_tugas'||tampilAdendum;
 	$('#area_surat_spk').toggle(tampilSPK);
 	$('#area_surat_tugas').toggle(tampilST);
 	$('#surat_pegawai_tgl_spk').prop('disabled',!tampilSPK).prop('required',tampilSPK);
@@ -342,10 +481,10 @@ function Btn_Edit_SPK(user){
 		$('#btnSimpanLanjutKontrak').prop('disabled',false).removeClass().addClass('btn btn-primary btn-sm bg-soft-info').html('<i class="fa-light fa-floppy-disk me-1"></i> Proses Edit').removeAttr('title');
 	}
 	const data=window.dataSuratTerpilih||{};
-	const ketSurat=normalizeKetSurat(data.ket_surat);
+	const ketSurat=String(data.ket_surat||'').trim().toLowerCase();
 	$('#data_pegawai_catatan_surat').val('Draft Edit '+(data.ket_surat||'').replace(/_/g,' '));
-	const tampilSPK=ketSurat==='SPK';
-	const tampilST=ketSurat==='Surat Tugas';
+	const tampilSPK=ketSurat.includes('spk');
+	const tampilST=ketSurat==='surat_tugas';
 	$('#area_surat_spk').toggle(tampilSPK);
 	$('#area_surat_tugas').toggle(tampilST);
 	$('#surat_pegawai_tgl_spk').prop('disabled',!tampilSPK).prop('required',tampilSPK);
