@@ -298,7 +298,9 @@ function isiListKontrak(user){
 			const nipk=user.nipk||'';
 			const noSurat=row.no_surat||row.no_spk||'';
 			const tglSurat=row.tgl_surat||row.tgl_spk||'';
-			const ketSurat=row.ket_surat||'';
+			const ketSurat = ['SPK', 'Surat Tugas'].includes(row.ket_surat)
+				    ? row.ket_surat
+				    : '';
 			const catatan=row.catatan_pelamar||'';
 			let badge='secondary';
 			if(ketSurat==='Surat_Tugas')badge='primary';
