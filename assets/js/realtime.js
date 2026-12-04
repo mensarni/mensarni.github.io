@@ -1,26 +1,16 @@
-
 (function () {
     "use strict";
 
-    if (window.MSNRealtimeEngine) {
-        return;
-    }
-
-    const config = window.MSN_REALTIME_CONFIG || {};
-
     let currentVersion = 0;
-    let currentDatabase = config.database || "";
     let isChecking = false;
-    let realtimeTimer = null;
+    let idleTimer = null;
+    let isIdle = false;
 
-    const CHECK_URL = config.checkUrl || "";
+    const CHECK_URL = "/api/check_version.php";
     const STATUS_ID = "#realtimeStatus";
-    const CONTENT_ID = "#contentBody";
-    const INTERVAL = 5000;
 
-    function isNoRealtime() {
-        return $(CONTENT_ID).find("#noRealtime").length > 0;
-    }
+    // Waktu idle sebelum pengecekan (15 detik)
+    const IDLE_TIME = 15000;
 
     function formatDate(date) {
         const pad = n => String(n).padStart(2, "0");
@@ -35,86 +25,47 @@
         );
     }
 
-    function clearLogBrowser() {
-        var methods = ["log", "info", "warn", "error", "debug", "xhr", "css"];
-
-        methods.forEach(function (method) {
-            if (window.console && typeof window.console[method] === "function") {
-                window.console[method] = function () {};
-            }
-        });
-
-        if (window.console && typeof window.console.clear === "function") {
-            window.console.clear();
-        }
-    }
-
     function updateStatus(version, updated = false) {
         let html =
-            "<i class='fa-light fa-cloud-check text-success fw-bold'></i> " +
+            "<i class='fa-light fa-cloud-check text-success'></i> " +
             "Realtime Data | " +
-            "<b>DB : </b>" + currentDatabase + " | " +
-            "<b>Token : </b>" + version + " | " +
-            "<b>Last Check : </b>" +
+            "Versi : <b>" + version + "</b> | " +
+            "Last Check : " +
             formatDate(new Date());
 
         if (updated) {
             html +=
                 " | <span class='text-primary'>" +
-                "<i class='fa-light fa-arrows-rotate'></i> Data Diperbarui" +
+                "<i class='fa-light fa-arrows-rotate'></i> " +
+                "Data Diperbarui" +
                 "</span>";
         }
 
         $(STATUS_ID).html(html);
     }
 
-    function updateDisabled() {
-        $(STATUS_ID).html(
-            "<span class='text-secondary'>" +
-            "<i class='fa-light fa-cloud-slash fw-bold'></i> " +
-            "Realtime Disabled | " +
-            "<b>DB : </b>" + currentDatabase +
-            "</span>"
-        );
-    }
-
     function updateOffline() {
         $(STATUS_ID).html(
             "<span class='text-danger'>" +
-            "<i class='fa-light fa-cloud-xmark fw-bold'></i> " +
-            "Realtime Offline | " +
-            "<b>DB : </b>" + currentDatabase +
+            "<i class='fa-light fa-cloud-xmark'></i> " +
+            "Realtime Offline" +
             "</span>"
         );
     }
 
-    function stopRealtime() {
-        if (realtimeTimer !== null) {
-            clearTimeout(realtimeTimer);
-            realtimeTimer = null;
-        }
-
-        isChecking = false;
-    }
-
     function reloadContentData() {
-        if (isNoRealtime()) {
-            return;
-        }
-
         if (typeof reloadTable === "function") {
             reloadTable();
         }
     }
 
-    function checkVersion() {
-        if (isNoRealtime()) {
-            stopRealtime();
-            updateDisabled();
-            return;
-        }
+    // ==========================================
+    // CEK VERSI DATABASE
+    // ==========================================
 
-        if (isChecking) {
+    function checkVersion() {
+
+        if (isChecking || !isIdle) {
             return;
         }
 
@@ -127,115 +78,82 @@
             cache: false,
 
             success: function (r) {
-                if (!r || typeof r.version === "undefined") {
+
+                if (
+                    !r ||
+                    r.success !== true ||
+                    typeof r.version === "undefined"
+                ) {
+                    updateOffline();
                     return;
                 }
 
-                const version = parseInt(r.version, 10) || 0;
-
-                currentDatabase = r.database || config.database || "";
-
-                clearLogBrowser();
+                const version = parseInt(r.version, 10);
 
                 updateStatus(version, false);
 
+                // Pertama kali koneksi
                 if (currentVersion === 0) {
                     currentVersion = version;
                     return;
                 }
 
+                // Ada perubahan database
                 if (currentVersion !== version) {
+
                     currentVersion = version;
 
                     updateStatus(version, true);
 
                     setTimeout(function () {
-                        if (!isNoRealtime()) {
-                            reloadContentData();
-                        }
+                        reloadContentData();
                     }, 300);
                 }
             },
 
-            error: function (xhr, status, error) {
+            error: function () {
                 updateOffline();
             },
 
             complete: function () {
                 isChecking = false;
-
-                if (isNoRealtime()) {
-                    stopRealtime();
-                    updateDisabled();
-                    return;
-                }
-
-                realtimeTimer = setTimeout(checkVersion, INTERVAL);
             }
         });
     }
 
-    function startRealtimeObserver() {
-        const content = document.getElementById("contentBody");
+    // ==========================================
+    // DETEKSI AKTIVITAS PENGGUNA
+    // ==========================================
 
-        if (!content) {
-            return;
-        }
+    function resetIdleTimer() {
 
-        const observer = new MutationObserver(function () {
-            if (isNoRealtime()) {
-                stopRealtime();
-                updateDisabled();
-            } else {
-                if (realtimeTimer === null && !isChecking) {
-                    currentVersion = 0;
-                    checkVersion();
-                }
-            }
-        });
+        isIdle = false;
 
-        observer.observe(content, {
-            childList: true,
-            subtree: true
-        });
+        clearTimeout(idleTimer);
 
-        window.realtimeObserver = observer;
+        idleTimer = setTimeout(function () {
+
+            isIdle = true;
+
+            checkVersion();
+
+        }, IDLE_TIME);
     }
 
-    function initRealtime() {
-        if (!CHECK_URL) {
-            console.error("Konfigurasi CHECK_URL Realtime belum tersedia.");
-            return;
-        }
+    // Aktivitas mouse, keyboard, dan interaksi
+    $(document).on(
+        "mousemove mousedown keydown scroll touchstart click",
+        resetIdleTimer
+    );
 
-        if (isNoRealtime()) {
-            updateDisabled();
-        } else {
-            checkVersion();
-        }
-
-        startRealtimeObserver();
-    }
-
-    window.realtimeCheckState = function () {
-        if (isNoRealtime()) {
-            stopRealtime();
-            updateDisabled();
-        } else {
-            currentVersion = 0;
-            stopRealtime();
-            checkVersion();
-        }
-    };
-
-    window.MSNRealtimeEngine = {
-        init: initRealtime,
-        check: checkVersion,
-        stop: stopRealtime
-    };
+    // ==========================================
+    // MULAI
+    // ==========================================
 
     $(document).ready(function () {
-        initRealtime();
+
+        resetIdleTimer();
+
     });
 
 })();
